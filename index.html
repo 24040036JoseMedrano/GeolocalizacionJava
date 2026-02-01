@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mi Ubicación y Lugares Cercanos</title>
+
+  <!-- =========================
+       Leaflet CSS (mapas)
+       ========================= -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+  <style>
+    /* =========================
+       PALETA y “tema” (cambié todo el estilo)
+       ========================= */
+    :root{
+      --bg: #0b1220;            /* fondo oscuro */
+      --panel: #0f1b2d;         /* panel lateral */
+      --card: #0f223b;          /* tarjetas */
+      --border: rgba(255,255,255,.10);
+      --text: #e6edf7;
+      --muted: rgba(230,237,247,.72);
+
+      --teal1: #1fb6a6;         /* acento principal */
+      --teal2: #0e8f86;         /* acento oscuro */
+      --tealGlow: rgba(31,182,166,.35);
+
+      --shadow: 0 18px 40px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1000px 500px at 20% 0%, rgba(31,182,166,.15), transparent 55%),
+                  radial-gradient(900px 450px at 90% 20%, rgba(56,189,248,.10), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+    }
+
+    /* =========================
+       Layout diferente: sidebar + mapa
+       ========================= */
+    .app{
+      max-width: 1200px;
+      margin: 18px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 360px 1fr; /* sidebar + mapa */
+      gap: 14px;
+      align-items: start;
+    }
+
+    /* =========================
+       Sidebar
+       ========================= */
+    .sidebar{
+      background: linear-gradient(180deg, rgba(31,182,166,.10), transparent 40%),
+                  var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .head{
+      padding: 18px 16px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .head h1{
+      margin:0;
+      font-size: 18px;
+      letter-spacing: .2px;
+    }
+    .head p{
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    /* Caja de ubicación */
+    .box{
+      margin: 14px 14px 0;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(31,182,166,.12), transparent 55%),
+                  var(--card);
+    }
+    .box h3{
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: rgba(255,255,255,.9);
+      display:flex;
+      justify-content: space-between;
+      align-items:center;
+      gap: 10px;
+    }
+
+    .dot{
+      width:10px; height:10px; border-radius:50%;
+      background: var(--teal1);
+      box-shadow: 0 0 16px var(--tealGlow);
+      flex: 0 0 auto;
+    }
+
+    .kv{
+      display:grid;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .kv b{
+      color: rgba(255,255,255,.9);
+      font-weight: 700;
+    }
+
+    /* Controles */
+    .controls{
+      margin: 12px 14px 0;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      display:grid;
+      gap: 12px;
+    }
+
+    .label{
+      display:flex;
+      justify-content: space-between;
+      align-items:center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .badge{
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(31,182,166,.25);
+      background: rgba(31,182,166,.10);
+      color: #a8fff6;
+      white-space: nowrap;
+    }
+
+    /* Slider distinto */
+    input[type="range"]{
+      width:100%;
+      appearance:none;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--teal1), rgba(255,255,255,.20));
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      appearance:none;
+      width: 18px; height: 18px; border-radius:50%;
+      background: #0b1220;
+      border: 3px solid var(--teal1);
+      box-shadow: 0 0 0 6px rgba(31,182,166,.12);
+      cursor:pointer;
+    }
+
+    select{
+      width:100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(11,18,32,.55);
+      color: var(--text);
+      outline:none;
+      font-size: 14px;
+    }
+
+    /* Botón “chip” diferente */
+    .btn{
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(31,182,166,.40);
+      background: linear-gradient(180deg, rgba(31,182,166,.22), rgba(31,182,166,.10));
+      color: #d9fffb;
+      font-weight: 900;
+      cursor:pointer;
+      letter-spacing: .2px;
+      box-shadow: 0 10px 18px rgba(0,0,0,.25);
+    }
+    .btn:hover{
+      filter: brightness(1.05);
+    }
+    .btn:active{
+      transform: translateY(1px);
+    }
+
+    /* Lista de lugares distinta */
+    .places{
+      margin: 12px 14px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(15,34,59,.75);
+      overflow:hidden;
+    }
+    .placesHead{
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display:flex;
+      justify-content: space-between;
+      align-items:center;
+      gap: 10px;
+    }
+    .placesHead h2{
+      margin:0;
+      font-size: 14px;
+    }
+    .small{
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .table{
+      max-height: 320px;
+      overflow:auto;
+    }
+    .row{
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 10px;
+    }
+    .row:hover{
+      background: rgba(31,182,166,.06);
+    }
+    .name{
+      font-weight: 900;
+      font-size: 13.5px;
+      color: rgba(255,255,255,.92);
+    }
+    .meta{
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .pill{
+      justify-self: end;
+      align-self: start;
+      font-size: 12px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(56,189,248,.10);
+      border: 1px solid rgba(56,189,248,.22);
+      color: rgba(196,235,255,.95);
+      white-space: nowrap;
+    }
+
+    /* =========================
+       Mapa (derecha)
+       ========================= */
+    .mapCard{
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      background: #0b1220;
+    }
+    #map{
+      width:100%;
+      height: 690px;
+    }
+
+    /* Responsive: en celular el mapa baja */
+    @media (max-width: 980px){
+      .app{ grid-template-columns: 1fr; }
+      #map{ height: 520px; }
+    }
+
+    /* Pequeño “watermark” de tu proyecto (para que se vea original) */
+    .signature{
+      padding: 10px 14px;
+      color: rgba(230,237,247,.55);
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =========================
+       App: Sidebar + Mapa
+       ========================= -->
+  <div class="app">
+
+    <!-- =========================
+         SIDEBAR: controles y lista
+         ========================= -->
+    <aside class="sidebar">
+
+      <div class="head">
+        <h1>Explorador de Ubicación</h1>
+        <p>Obtén tu ubicación y busca lugares cercanos usando OpenStreetMap (Overpass API).</p>
+      </div>
+
+      <!-- Caja con lat/lon/precisión -->
+      <div class="box">
+        <h3>
+          <span>Estado de ubicación</span>
+          <span class="dot" title="activo"></span>
+        </h3>
+
+        <div class="kv">
+          <div><b>Lat:</b> <span id="lat">---</span></div>
+          <div><b>Lon:</b> <span id="lon">---</span></div>
+          <div><b>Precisión:</b> <span id="acc">---</span></div>
+        </div>
+      </div>
+
+      <!-- Controles -->
+      <div class="controls">
+
+        <div>
+          <div class="label">
+            <span>Radio de búsqueda</span>
+            <span class="badge"><span id="radioTxt">1200</span> m</span>
+          </div>
+
+          <!-- Slider -->
+          <input id="radio" type="range" min="200" max="4000" value="1200" step="100"/>
+        </div>
+
+        <div>
+          <div class="label">
+            <span>Categoría</span>
+            <span class="badge" id="tipoBadge">Todos</span>
+          </div>
+
+          <!-- Dropdown -->
+          <select id="tipo">
+            <option value="all">Todos</option>
+            <option value="pharmacy">Farmacias</option>
+            <option value="hospital">Hospitales / Clínicas</option>
+            <option value="restaurant">Restaurantes</option>
+            <option value="cafe">Cafés</option>
+            <option value="school">Escuelas</option>
+            <option value="bank">Bancos</option>
+            <option value="atm">Cajeros</option>
+            <option value="supermarket">Supermercados</option>
+            <option value="fuel">Gasolineras</option>
+            <option value="police">Policía</option>
+          </select>
+        </div>
+
+        <!-- Botón -->
+        <button class="btn" id="btnActualizar">📍 Localizar y Buscar</button>
+
+      </div>
+
+      <!-- Lista / tabla de lugares -->
+      <section class="places">
+        <div class="placesHead">
+          <h2>Resultados cercanos</h2>
+          <div class="small" id="count">0</div>
+        </div>
+
+        <div class="table" id="lista">
+          <!-- Se llena con JS -->
+        </div>
+      </section>
+
+      <div class="signature">
+        Proyecto web — Geolocalización + POI (HTML/CSS/JS)
+      </div>
+
+    </aside>
+
+    <!-- =========================
+         MAPA: ocupa la derecha
+         ========================= -->
+    <main class="mapCard">
+      <div id="map"></div>
+    </main>
+
+  </div>
+
+  <!-- =========================
+       Leaflet JS (mapas)
+       ========================= -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /* =========================================================
+       VARIABLES GLOBALES
+       ========================================================= */
+    let map;                 // Mapa Leaflet
+    let userMarker;          // Pin del usuario
+    let userCircle;          // Círculo del radio
+    let placesLayer;         // Capa para lugares (para limpiar)
+
+    let currentLat = null;   // Lat actual
+    let currentLon = null;   // Lon actual
+    let currentAcc = null;   // Precisión
+
+    /* =========================================================
+       ELEMENTOS HTML (DOM)
+       ========================================================= */
+    const elLat = document.getElementById("lat");
+    const elLon = document.getElementById("lon");
+    const elAcc = document.getElementById("acc");
+
+    const elRadio = document.getElementById("radio");
+    const elRadioTxt = document.getElementById("radioTxt");
+    const elTipo = document.getElementById("tipo");
+    const elTipoBadge = document.getElementById("tipoBadge");
+
+    const elBtn = document.getElementById("btnActualizar");
+    const elLista = document.getElementById("lista");
+    const elCount = document.getElementById("count");
+
+    /* =========================================================
+       EVENTOS UI
+       ========================================================= */
+
+    // Slider: cambia el texto del radio y actualiza el círculo si ya existe
+    elRadio.addEventListener("input", () => {
+      elRadioTxt.textContent = elRadio.value;
+      if (userCircle) userCircle.setRadius(+elRadio.value);
+    });
+
+    // Dropdown: cambia el badge de categoría (se ve más original)
+    elTipo.addEventListener("change", () => {
+      const txt = elTipo.options[elTipo.selectedIndex].text;
+      elTipoBadge.textContent = txt;
+    });
+
+    // Botón: actualiza ubicación y lugares
+    elBtn.addEventListener("click", async () => {
+      await actualizarTodo();
+    });
+
+    /* =========================================================
+       INICIO
+       ========================================================= */
+    iniciar();
+
+    async function iniciar(){
+      // 1) Crear mapa con una posición inicial (solo para que cargue)
+      map = L.map("map").setView([25.69, -100.31], 13);
+
+      // 2) Agregar capa de OpenStreetMap
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+
+      // 3) Capa para colocar los lugares encontrados
+      placesLayer = L.layerGroup().addTo(map);
+
+      // 4) Cargar de una vez
+      await actualizarTodo();
+    }
+
+    /* =========================================================
+       FUNCIÓN PRINCIPAL: ubicación + dibujar + buscar
+       ========================================================= */
+    async function actualizarTodo(){
+      // Mensaje de carga en la tabla
+      elLista.innerHTML = rowMsg("Obteniendo tu ubicación...");
+      elCount.textContent = "…";
+
+      // 1) Obtener ubicación
+      const ok = await obtenerUbicacion();
+      if (!ok){
+        elLista.innerHTML = rowMsg("No se pudo obtener la ubicación.");
+        elCount.textContent = "0";
+        return;
+      }
+
+      // 2) Dibujar tu pin y círculo
+      dibujarUsuario();
+
+      // 3) Buscar lugares
+      await buscarLugares();
+    }
+
+    /* =========================================================
+       OBTENER UBICACIÓN (Geolocation API)
+       ========================================================= */
+    function obtenerUbicacion(){
+      return new Promise((resolve) => {
+
+        // Si el navegador no tiene geolocalización
+        if (!navigator.geolocation){
+          alert("Tu navegador no soporta geolocalización.");
+          resolve(false);
+          return;
+        }
+
+        // getCurrentPosition pide permiso y devuelve coords
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            currentLat = pos.coords.latitude;
+            currentLon = pos.coords.longitude;
+            currentAcc = pos.coords.accuracy;
+
+            // Mostrar en panel
+            elLat.textContent = currentLat.toFixed(6);
+            elLon.textContent = currentLon.toFixed(6);
+            elAcc.textContent = Math.round(currentAcc) + " m";
+
+            resolve(true);
+          },
+          (err) => {
+            if (err.code === 1) alert("Permiso denegado.");
+            else if (err.code === 2) alert("Ubicación no disponible.");
+            else if (err.code === 3) alert("Tiempo de espera agotado.");
+            else alert("Error al obtener ubicación.");
+            resolve(false);
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+      });
+    }
+
+    /* =========================================================
+       DIBUJAR USUARIO EN MAPA (pin + círculo)
+       ========================================================= */
+    function dibujarUsuario(){
+      const radio = +elRadio.value;
+
+      // Centrar el mapa en tu ubicación
+      map.setView([currentLat, currentLon], 16);
+
+      // Pin del usuario
+      if (!userMarker){
+        userMarker = L.marker([currentLat, currentLon]).addTo(map);
+        userMarker.bindPopup("📍 Estás aquí").openPopup();
+      } else {
+        userMarker.setLatLng([currentLat, currentLon]);
+      }
+
+      // Círculo del radio
+      if (!userCircle){
+        userCircle = L.circle([currentLat, currentLon], { radius: radio }).addTo(map);
+      } else {
+        userCircle.setLatLng([currentLat, currentLon]);
+        userCircle.setRadius(radio);
+      }
+    }
+
+    /* =========================================================
+       BUSCAR LUGARES (Overpass API)
+       ========================================================= */
+    async function buscarLugares(){
+      const radio = +elRadio.value;
+      const tipo = elTipo.value;
+
+      // Limpia capa de lugares en mapa y lista
+      placesLayer.clearLayers();
+      elLista.innerHTML = rowMsg("Buscando lugares cerca...");
+      elCount.textContent = "…";
+
+      // Filtros por tipo
+      const filtros = construirFiltros(tipo);
+
+      // Query Overpass: nodes/ways/relations en un radio
+      const query = `
+        [out:json][timeout:25];
+        (
+          ${filtros.map(f => `node${f}(around:${radio},${currentLat},${currentLon});`).join("\n")}
+          ${filtros.map(f => `way${f}(around:${radio},${currentLat},${currentLon});`).join("\n")}
+          ${filtros.map(f => `relation${f}(around:${radio},${currentLat},${currentLon});`).join("\n")}
+        );
+        out center tags;
+      `;
+
+      try{
+        // Petición a Overpass (POST)
+        const resp = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: query
+        });
+
+        const data = await resp.json();
+
+        // Sin resultados
+        if (!data.elements || data.elements.length === 0){
+          elLista.innerHTML = rowMsg("No se encontraron lugares en ese radio.");
+          elCount.textContent = "0";
+          return;
+        }
+
+        // Convertir a lista de lugares con coordenadas
+        const lugares = data.elements.map(el => {
+          const lat = el.lat ?? el.center?.lat;
+          const lon = el.lon ?? el.center?.lon;
+          const name = el.tags?.name ?? "Sin nombre";
+          const cat = categoria(el.tags);
+          return { lat, lon, name, cat };
+        }).filter(x => x.lat && x.lon);
+
+        // Ordenar por distancia (más cerca primero)
+        lugares.sort((a,b) =>
+          dist(currentLat, currentLon, a.lat, a.lon) - dist(currentLat, currentLon, b.lat, b.lon)
+        );
+
+        // Mostrar un número “razonable” (para que no se sature)
+        const top = lugares.slice(0, 14);
+
+        // Render
+        renderLugares(top);
+
+      } catch(e){
+        elLista.innerHTML = rowMsg("Error consultando lugares. Intenta de nuevo.");
+        elCount.textContent = "0";
+      }
+    }
+
+    /* =========================================================
+       FILTROS OSM POR CATEGORÍA
+       ========================================================= */
+    function construirFiltros(tipo){
+      if (tipo === "pharmacy") return ['["amenity"="pharmacy"]'];
+      if (tipo === "hospital") return ['["amenity"="hospital"]','["amenity"="clinic"]','["healthcare"="hospital"]'];
+      if (tipo === "restaurant") return ['["amenity"="restaurant"]'];
+      if (tipo === "cafe") return ['["amenity"="cafe"]'];
+      if (tipo === "school") return ['["amenity"="school"]'];
+      if (tipo === "bank") return ['["amenity"="bank"]'];
+      if (tipo === "atm") return ['["amenity"="atm"]'];
+      if (tipo === "supermarket") return ['["shop"="supermarket"]'];
+      if (tipo === "fuel") return ['["amenity"="fuel"]'];
+      if (tipo === "police") return ['["amenity"="police"]'];
+
+      // “Todos”
+      return [
+        '["amenity"="pharmacy"]',
+        '["amenity"="hospital"]',
+        '["amenity"="clinic"]',
+        '["amenity"="restaurant"]',
+        '["amenity"="cafe"]',
+        '["shop"="supermarket"]',
+        '["amenity"="bank"]',
+        '["amenity"="atm"]',
+        '["amenity"="fuel"]',
+        '["amenity"="school"]',
+        '["amenity"="police"]'
+      ];
+    }
+
+    /* =========================================================
+       RENDER: tabla/lista de lugares + marcadores
+       ========================================================= */
+    function renderLugares(lugares){
+      elLista.innerHTML = "";
+      elCount.textContent = lugares.length + " lugares";
+
+      lugares.forEach(l => {
+        const d = Math.round(dist(currentLat, currentLon, l.lat, l.lon));
+
+        // Marcador en el mapa
+        const m = L.marker([l.lat, l.lon]).addTo(placesLayer);
+        m.bindPopup(`
+          <b>${esc(l.name)}</b><br>
+          Distancia: ${d} m<br>
+          <a target="_blank" href="https://www.google.com/maps?q=${l.lat},${l.lon}">
+            Abrir en Google Maps
+          </a>
+        `);
+
+        // Fila en la lista (diseño distinto al ejemplo anterior)
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `
+          <div>
+            <div class="name">${esc(l.name)}</div>
+            <div class="meta">Distancia: <b>${d} m</b></div>
+          </div>
+          <div class="pill">${esc(l.cat)}</div>
+        `;
+
+        // Click: centra mapa y abre popup
+        row.addEventListener("click", () => {
+          map.setView([l.lat, l.lon], 17);
+          m.openPopup();
+        });
+
+        elLista.appendChild(row);
+      });
+    }
+
+    /* =========================================================
+       UTIL: mensaje en lista
+       ========================================================= */
+    function rowMsg(msg){
+      return `<div class="row"><div class="meta">${esc(msg)}</div><div class="pill">info</div></div>`;
+    }
+
+    /* =========================================================
+       Distancia Haversine (metros)
+       ========================================================= */
+    function dist(lat1, lon1, lat2, lon2){
+      const R = 6371000;
+      const toRad = x => x * Math.PI / 180;
+
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+
+      const a = Math.sin(dLat/2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon/2) ** 2;
+
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    /* =========================================================
+       Categoría “bonita” desde tags OSM
+       ========================================================= */
+    function categoria(tags){
+      if (!tags) return "lugar";
+      if (tags.amenity) return tags.amenity;
+      if (tags.shop) return tags.shop;
+      if (tags.healthcare) return tags.healthcare;
+      return "lugar";
+    }
+
+    /* =========================================================
+       Escapar HTML
+       ========================================================= */
+    function esc(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+  </script>
+</body>
+</html>
